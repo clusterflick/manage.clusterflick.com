@@ -428,10 +428,13 @@ export type WorkflowReport = {
     failed: number;
     medianDurationMs: number | null;
   }[];
+  // First-attempt successes carry `durationMs`; runs the automatic re-run
+  // recovered carry `timeToReleaseMs` instead, and start at attempt 1's start.
   durationSeries: {
     id: number;
     startedAt: string;
-    durationMs: number;
+    durationMs: number | null;
+    timeToReleaseMs: number | null;
     queuedMs: number | null;
   }[];
   byRunner: RunnerReport | null;

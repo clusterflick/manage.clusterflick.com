@@ -324,16 +324,30 @@ export default function buildPipelineReport(targets, runsByKey, meta) {
       queue: spread(runs.map(queueOf)),
       conclusions,
       byDay,
-      // The per-run series the duration chart plots, oldest first.
-      durationSeries: firstAttemptSuccesses
-        .filter((run) => typeof run.executionMs === "number")
-        .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-        .map((run) => ({
+      // The per-run series the duration chart plots, oldest first. A run the
+      // automatic re-run recovered sits among them with its time to release
+      // in place of a duration: its execution is only the jobs attempt 2
+      // re-ran, which would drag the line down, but leaving it out hides a
+      // day that released without anyone. The page draws it as a marker.
+      durationSeries: [
+        ...firstAttemptSuccesses
+          .filter((run) => typeof run.executionMs === "number")
+          .map((run) => ({
+            id: run.id,
+            startedAt: run.startedAt,
+            durationMs: run.executionMs,
+            timeToReleaseMs: null,
+            queuedMs: run.queuedMs,
+          })),
+        ...autoRecovered.map((run) => ({
           id: run.id,
-          startedAt: run.startedAt,
-          durationMs: run.executionMs,
+          // Attempt 1's start: the run's own was moved to attempt 2's.
+          startedAt: run.firstAttemptStartedAt ?? run.startedAt,
+          durationMs: null,
+          timeToReleaseMs: timeToRelease(run),
           queuedMs: run.queuedMs,
         })),
+      ].sort((a, b) => a.startedAt.localeCompare(b.startedAt)),
       byRunner: target.byRunner ? runnerReport(runs) : null,
       recentFailures: failures.slice(0, 12).map((run) => ({
         id: run.id,

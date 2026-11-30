@@ -186,7 +186,8 @@ the pages that carry them say so too:
   mean a person clicked re-run. Retrieve re-runs its failed jobs once by itself
   (`rerun-failed-retrieve.yml`, attempt 2, as `github-actions[bot]`), so a run
   that succeeded on that attempt counts as unassisted, and its time to release -
-  attempt 1's start to the run's end - is reported on its own. The rest carry a rerun-on-failure workflow or
+  attempt 1's start to the run's end - is reported on its own, and marked on
+  the duration chart in place of a duration. The rest carry a rerun-on-failure workflow or
   `cancel-in-progress`, where a later attempt says nothing about whether anyone
   was involved. It is left blank there rather than computed.
 - **Venues with no listings** is split by `programming`. Of 414 venues, 268 are
