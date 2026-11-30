@@ -27,13 +27,16 @@ export default function PipelinePage() {
           <>
             Last {pipeline.windowDays} days, collected{" "}
             {dateTimeLabel(pipeline.collectedAt)}. Durations are execution time
-            over first-attempt successes, queue time excluded.
+            over first-attempt successes, queue time excluded. Runs an automatic
+            re-run recovered are marked on the chart with their time to release
+            instead, from the first attempt&apos;s start.
           </>
         }
       />
 
       {pipeline.workflows.map((workflow) => {
         const series = workflow.durationSeries;
+        const hasRecovered = series.some((run) => run.timeToReleaseMs !== null);
         // No runs collected. Said plainly rather than shown as zeroes: GitHub's
         // run list intermittently answers from a stale index, and a flow that
         // reported nothing must not read as a flow that did nothing.
@@ -175,7 +178,21 @@ export default function PipelinePage() {
                       label: `${workflow.name} duration`,
                       values: series.map((run) => run.durationMs),
                       slot: 1,
+                      // Bridges the runs the automatic re-run recovered, which
+                      // sit between first-attempt successes as markers.
+                      joinGaps: hasRecovered,
                     },
+                    ...(hasRecovered
+                      ? [
+                          {
+                            key: "recovered",
+                            label: "Time to release, recovered by auto re-run",
+                            values: series.map((run) => run.timeToReleaseMs),
+                            slot: 2,
+                            pointsOnly: true,
+                          },
+                        ]
+                      : []),
                   ]}
                   labels={series.map((run) => dateLabel(run.startedAt))}
                   format="duration"
@@ -193,7 +210,7 @@ export default function PipelinePage() {
                 <p className={styles.thin}>
                   {noData
                     ? "No runs to plot."
-                    : "Not enough first-attempt successes in the window to plot a trend."}
+                    : "Not enough successful runs in the window to plot a trend."}
                 </p>
               )}
 

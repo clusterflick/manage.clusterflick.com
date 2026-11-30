@@ -30,6 +30,11 @@ export type Series = {
   // gap means the thing didn't happen there - a job a runner didn't pick up
   // that day - rather than a hole in the record.
   joinGaps?: boolean;
+  // Draws a ringed dot at each value and no line between them. For occasional
+  // events measured on another basis from the line beside them - joining them
+  // would draw a trend that isn't there. Its tooltip row is left out at points
+  // where it has no value, rather than reading "no data" on every other one.
+  pointsOnly?: boolean;
 };
 
 type Props = {
@@ -106,7 +111,9 @@ export default function LineChart({
         }));
         return {
           ...entry,
-          line: linePath(points, built, { joinGaps: entry.joinGaps }),
+          line: entry.pointsOnly
+            ? null
+            : linePath(points, built, { joinGaps: entry.joinGaps }),
           // A value with a gap on both sides has no neighbour to draw a line
           // to, so the path above leaves it invisible - a day that follows a
           // missing one vanishes. Those get a dot of their own.
@@ -114,6 +121,7 @@ export default function LineChart({
             (point, index) =>
               point.y !== null &&
               (entry.joinGaps ||
+                entry.pointsOnly ||
                 ((entry.values[index - 1] ?? null) === null &&
                   (entry.values[index + 1] ?? null) === null)),
           ),
@@ -234,21 +242,25 @@ export default function LineChart({
               {entry.area && (
                 <path d={entry.area} fill={slotVar(entry)} opacity={0.14} />
               )}
-              <path
-                d={entry.line}
-                fill="none"
-                stroke={slotVar(entry)}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              {entry.line && (
+                <path
+                  d={entry.line}
+                  fill="none"
+                  stroke={slotVar(entry)}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
               {entry.isolated.map((point) => (
                 <circle
                   key={point.x}
                   cx={scale.x(point.x)}
                   cy={scale.y(point.y!)}
-                  r={3}
+                  r={entry.pointsOnly ? 4.5 : 3}
                   fill={slotVar(entry)}
+                  stroke={entry.pointsOnly ? "var(--surface-1)" : undefined}
+                  strokeWidth={entry.pointsOnly ? 2 : undefined}
                 />
               ))}
             </g>
@@ -320,6 +332,9 @@ export default function LineChart({
             ))}
           {paths.map((entry) => {
             const value = entry.values[hover];
+            if (entry.pointsOnly && (value === null || value === undefined)) {
+              return null;
+            }
             return (
               <div key={entry.key} className={styles.tooltipRow}>
                 <span
