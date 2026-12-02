@@ -131,6 +131,10 @@ export function PipelineStrip() {
   const busy = status.stages.filter(
     (stage) => stage.state === "running" || stage.state === "queued",
   );
+  // Dispatched and not listed yet: the Worker counts these as running too.
+  const due = status.stages.filter(
+    (stage) => stage.waitingOn?.reason === "dispatch",
+  );
   const stale = now - Date.parse(status.sweptAt) > SWEEP_STALE_MS;
 
   return (
@@ -148,7 +152,9 @@ export function PipelineStrip() {
           ? `${status.attention.length} ${status.attention.length === 1 ? "stage needs" : "stages need"} a look`
           : busy.length > 0
             ? `${busy.map((stage) => stage.name).join(", ")} in progress`
-            : "Nothing running"}
+            : due.length > 0
+              ? `${due.map((stage) => stage.name).join(", ")} due to start`
+              : "Nothing running"}
         {" · "}checked {relativeTime(status.sweptAt, now)}
       </span>
       <Link href="/live">Live pipeline →</Link>

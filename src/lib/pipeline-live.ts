@@ -77,6 +77,20 @@ export type LiveStage = {
   unconfirmed: boolean;
   error: string | null;
   checkedAt: string | null;
+  // Added to format version 1 later, so a Worker deployed before it leaves it
+  // out: read as caught up.
+  waitingOn?: WaitingOn | null;
+};
+
+// A newer release upstream the stage hasn't run since. `dispatch`: `stage`
+// published at `since` and this one hasn't started, which once `overdue` means
+// the dispatch didn't arrive. `upstream`: `stage` is itself waiting, so this
+// one is next once it catches up.
+export type WaitingOn = {
+  stage: string;
+  reason: "dispatch" | "upstream";
+  since: string;
+  overdue: boolean;
 };
 
 export type PipelineStatus = {
@@ -220,6 +234,15 @@ export function stageLook(stage: LiveStage): { tone: Tone; label: string } {
           : "Queued",
       };
     case "succeeded":
+      // Its own run is fine, but there's newer data upstream it hasn't run
+      // on: that's the more useful thing to say.
+      if (stage.waitingOn) {
+        return stage.waitingOn.reason === "upstream"
+          ? { tone: "idle", label: "Out of date" }
+          : stage.waitingOn.overdue
+            ? { tone: "serious", label: "Not started" }
+            : { tone: "idle", label: "Due" };
+      }
       return stage.stale
         ? { tone: "warning", label: "Stale" }
         : { tone: "good", label: "Done" };

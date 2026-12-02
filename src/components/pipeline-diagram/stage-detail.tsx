@@ -14,9 +14,13 @@ import {
 import { shortJobName } from "@/app/pipeline/runner-groups";
 import styles from "./stage-detail.module.scss";
 
-type Props = { stage: LiveStage; now: number };
+type Props = {
+  stage: LiveStage;
+  now: number;
+  nameOf: (key: string) => string;
+};
 
-export default function StageDetail({ stage, now }: Props) {
+export default function StageDetail({ stage, now, nameOf }: Props) {
   const run = stage.run;
   const { tone, label } = stageLook(stage);
   const counts = jobCounts(stage.jobs);
@@ -62,9 +66,27 @@ export default function StageDetail({ stage, now }: Props) {
       flush
     >
       <div className={styles.facts}>
-        <Callout tone={tone} label={label}>
-          {describe(stage, now)}
-        </Callout>
+        {/* A waiting stage's own run succeeded, so what it's behind is the
+            whole story. One that failed too says both. */}
+        {stage.waitingOn && stage.state === "succeeded" ? (
+          <Callout tone={tone} label={label}>
+            {waiting(stage, now, nameOf)}
+          </Callout>
+        ) : (
+          <>
+            <Callout tone={tone} label={label}>
+              {describe(stage, now)}
+            </Callout>
+            {stage.waitingOn && (
+              <Callout
+                tone={stage.waitingOn.overdue ? "serious" : "idle"}
+                label={`Behind ${nameOf(stage.waitingOn.stage)}`}
+              >
+                {waiting(stage, now, nameOf)}
+              </Callout>
+            )}
+          </>
+        )}
 
         {stage.error && (
           <Callout tone="warning" label="Not read">
@@ -150,6 +172,34 @@ function describe(stage: LiveStage, now: number) {
     default:
       return "Nothing more to say about this one.";
   }
+}
+
+// What a stage is behind, and whether that's anything to act on.
+function waiting(
+  stage: LiveStage,
+  now: number,
+  nameOf: (key: string) => string,
+) {
+  const wait = stage.waitingOn!;
+  const upstream = nameOf(wait.stage);
+  const published = `${relativeTime(wait.since, now)} (${timeLabel(wait.since)})`;
+  if (wait.reason === "upstream") {
+    return `${upstream} hasn't run on the newest data yet, so this stage hasn't either - it goes once that catches up. Nothing to do here.`;
+  }
+  if (!wait.overdue) {
+    return `${upstream} published ${published} and dispatched this stage; its run hasn't shown up yet. It usually does within a minute or two.`;
+  }
+  return (
+    <>
+      {upstream} published {published} and this stage still hasn&apos;t started,
+      so its dispatch most likely never arrived - GitHub can accept one and drop
+      it, usually during an Actions incident. Start it by hand from{" "}
+      <a href={stage.workflowUrl} target="_blank" rel="noreferrer">
+        its workflow page
+      </a>
+      : it picks up the latest release.
+    </>
+  );
 }
 
 function Callout({
