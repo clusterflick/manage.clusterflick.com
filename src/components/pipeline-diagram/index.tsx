@@ -38,6 +38,7 @@ export default function PipelineDiagram({ status, now }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const shown = byKey.get(selected ?? "") ?? mostTelling(status.stages);
   const unplaced = status.stages.filter((stage) => !PLACED.has(stage.key));
+  const nameOf = (key: string) => byKey.get(key)?.name ?? key;
 
   const card = (key: string, placement: string) => {
     const stage = byKey.get(key);
@@ -47,6 +48,7 @@ export default function PipelineDiagram({ status, now }: Props) {
         key={key}
         stage={stage}
         now={now}
+        nameOf={nameOf}
         placement={placement}
         selected={shown?.key === key}
         onSelect={() => setSelected(key)}
@@ -104,7 +106,7 @@ export default function PipelineDiagram({ status, now }: Props) {
         </p>
       )}
 
-      {shown && <StageDetail stage={shown} now={now} />}
+      {shown && <StageDetail stage={shown} now={now} nameOf={nameOf} />}
     </>
   );
 }
@@ -123,12 +125,14 @@ function mostTelling(stages: LiveStage[]) {
 function StageCard({
   stage,
   now,
+  nameOf,
   placement,
   selected,
   onSelect,
 }: {
   stage: LiveStage;
   now: number;
+  nameOf: (key: string) => string;
   placement: string;
   selected: boolean;
   onSelect: () => void;
@@ -205,6 +209,16 @@ function StageCard({
             {timeLabel(run.updatedAt)}
             {stage.state === "succeeded" &&
               ` · took ${duration(Date.parse(run.updatedAt) - Date.parse(run.createdAt))}`}
+          </span>
+        )}
+
+        {stage.waitingOn && !going && (
+          <span
+            className={stage.waitingOn.overdue ? styles.warnLine : styles.dim}
+          >
+            {stage.waitingOn.reason === "dispatch"
+              ? `${nameOf(stage.waitingOn.stage)} published ${timeLabel(stage.waitingOn.since)}`
+              : `Waiting on ${nameOf(stage.waitingOn.stage)}`}
           </span>
         )}
 
