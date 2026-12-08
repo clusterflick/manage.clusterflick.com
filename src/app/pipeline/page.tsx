@@ -41,6 +41,34 @@ export default function PipelinePage() {
         // run list intermittently answers from a stale index, and a flow that
         // reported nothing must not read as a flow that did nothing.
         const noData = workflow.runs === 0;
+        // Fewer days of runs than the window says. Ahead of the other notes:
+        // it qualifies every figure on the panel.
+        const historyNote = workflow.shortHistory ? (
+          <>
+            These runs only reach back {workflow.historyDays} days of the{" "}
+            {pipeline.windowDays} reported, so every figure here covers that
+            shorter stretch. GitHub deletes runs older than the org&apos;s
+            retention setting, and this site keeps its own record of runs to
+            make up for it; a gap means the record didn&apos;t reach back that
+            far, or couldn&apos;t be read on this build.
+          </>
+        ) : null;
+        const otherNote =
+          workflow.skippedNoOps > 0 ? (
+            <>
+              {count(workflow.skippedNoOps)} runs are excluded: this flow opens
+              with a &ldquo;have we already released today?&rdquo; job, and when
+              it has, every other job is skipped. Those runs finish in seconds
+              having done nothing, and counting them would report a build time
+              of about nine seconds.
+            </>
+          ) : workflow.superseded > 0 ? (
+            <>
+              {count(workflow.superseded)} cancelled runs are excluded: this
+              flow cancels a build in flight when newer data arrives, so those
+              runs were replaced by a later build rather than failing.
+            </>
+          ) : null;
         return (
           <Fragment key={workflow.key}>
             <Panel
@@ -62,25 +90,21 @@ export default function PipelinePage() {
                     stale index, months behind and with nothing in the response
                     to say so. Rebuilding usually clears it.
                   </>
-                ) : workflow.skippedNoOps > 0 ? (
+                ) : historyNote || otherNote ? (
                   <>
-                    {count(workflow.skippedNoOps)} runs are excluded: this flow
-                    opens with a &ldquo;have we already released today?&rdquo;
-                    job, and when it has, every other job is skipped. Those runs
-                    finish in seconds having done nothing, and counting them
-                    would report a build time of about nine seconds.
-                  </>
-                ) : workflow.superseded > 0 ? (
-                  <>
-                    {count(workflow.superseded)} cancelled runs are excluded:
-                    this flow cancels a build in flight when newer data arrives,
-                    so those runs were replaced by a later build rather than
-                    failing.
+                    {historyNote}
+                    {historyNote && otherNote ? " " : null}
+                    {otherNote}
                   </>
                 ) : undefined
               }
               actions={
                 <>
+                  {workflow.shortHistory && (
+                    <StatusPill severity="warning">
+                      {workflow.historyDays} of {pipeline.windowDays} days
+                    </StatusPill>
+                  )}
                   <StatusPill severity={rateStatus(workflow.successRate)}>
                     {workflow.successRate === null
                       ? "no data"

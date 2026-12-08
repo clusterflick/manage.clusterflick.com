@@ -4,9 +4,9 @@
 // importing it from the fetch script would run that script's download.
 //
 // `unassisted` marks the three where the percentage means "finished without a
-// person". On transform and match `run_attempt > 1` can only mean a person
-// clicked re-run. Retrieve has an automatic re-run (`autoRerun`, below), whose
-// attempt is told from a person's by who started it. The others carry either a
+// person". On transform `run_attempt > 1` can only mean a person clicked
+// re-run. Retrieve and match have an automatic re-run (`autoRerun`, below),
+// whose attempt is told from a person's by who started it. The others carry either a
 // rerun-on-failure workflow or `cancel-in-progress`, which makes a later
 // attempt say nothing about whether anyone was involved; they are reported on
 // duration and conclusion alone, and `unassistedGap` is the short reason the
@@ -68,6 +68,13 @@ export const WORKFLOWS = [
     // report a median build time of about nine seconds. Runs where this job
     // succeeded and everything after it skipped are dropped from the window.
     guardJob: "Check if release already created today",
+    // data-matched's rerun-failed-match.yml, added 25 November 2026, re-runs a
+    // failed run's failed jobs once, as attempt 2, ten minutes after the last
+    // of them finished - the same as Retrieve's, and told apart from a re-run
+    // someone clicked the same way. It leaves a failed Create Release to a
+    // person, so that attempt 2 is never the bot's. Before it existed every
+    // attempt 2 was a person's, and still reads as one.
+    autoRerun: { attempt: 2, actor: "github-actions[bot]" },
   },
   {
     key: "calendar",

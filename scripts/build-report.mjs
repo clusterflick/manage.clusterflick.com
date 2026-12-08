@@ -78,6 +78,8 @@ function buildOverview(
         reportsUnassisted: workflow.reportsUnassisted,
         unassistedRate: workflow.unassistedRate,
         unassistedGap: workflow.unassistedGap,
+        historyDays: workflow.historyDays,
+        shortHistory: workflow.shortHistory,
         medianDurationMs: workflow.duration.medianMs,
         lastRun: workflow.lastRun,
       })),

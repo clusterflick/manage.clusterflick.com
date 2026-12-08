@@ -8,11 +8,11 @@
 //                      attempt an automatic re-run makes when that re-run
 //                      started it. Only meaningful on retrieve, transform and
 //                      match. The `nick-fields/retry` wrappers inside their
-//                      jobs retry *within* a step; transform and match have no
+//                      jobs retry *within* a step; transform has no
 //                      auto-rerun workflow, so `run_attempt` only goes past 1
-//                      there because a person clicked re-run. Retrieve does
-//                      (`autoRerun` in lib/workflows.mjs), and its attempt is
-//                      told from a person's by `triggering_actor`. The rest
+//                      there because a person clicked re-run. Retrieve and
+//                      match do (`autoRerun` in lib/workflows.mjs), and their
+//                      attempt is told from a person's by `triggering_actor`. The rest
 //                      carry rerun-on-failure workflows or
 //                      `cancel-in-progress`, where a later attempt says nothing
 //                      about whether anyone was involved.
@@ -54,6 +54,11 @@ import {
 // once a week" stops being green. Same thresholds as the badges.
 const GOOD_PERCENT = 0.9;
 const OK_PERCENT = 0.75;
+
+// How far short of the window a flow's runs may start before the page says so.
+// Every flow here runs at least daily, so a window that is full reaches back
+// to within a day of its start; two days allows for a quiet day at the edge.
+const HISTORY_SLACK_DAYS = 2;
 
 // True when a run succeeded on the attempt the flow's automatic re-run makes,
 // and that re-run started it. A run on that attempt with no record of who
@@ -238,6 +243,27 @@ export default function buildPipelineReport(targets, runsByKey, meta) {
     // empty window is a collection failure; the rates go null and the page
     // prints a dash. See `listWorkflowRuns` for what does the failing.
     const nothingCollected = runs.length === 0;
+
+    // How many days the runs actually span, against the window they're
+    // reported over. Counted over everything collected, no-ops included: they
+    // are runs, and the question is how far back the record reaches. From
+    // October to December 2026 GitHub deleted runs past 14 days and every
+    // window here quietly held 14 days labelled 30 - see lib/run-history.mjs.
+    // Said on the page whenever it happens again, for whatever reason.
+    const oldest = collected.reduce(
+      (min, run) => (min === null || run.startedAt < min ? run.startedAt : min),
+      null,
+    );
+    const historyDays =
+      oldest === null
+        ? null
+        : Math.max(
+            (Date.parse(meta.collectedAt) - Date.parse(oldest)) / 86400000,
+            0,
+          );
+    const shortHistory =
+      historyDays !== null &&
+      historyDays < meta.windowDays - HISTORY_SLACK_DAYS;
     const succeeded = runs.filter((run) => run.conclusion === "success");
     const firstAttemptSuccesses = succeeded.filter((run) => run.attempt === 1);
     const autoRecovered = succeeded.filter((run) =>
@@ -296,6 +322,8 @@ export default function buildPipelineReport(targets, runsByKey, meta) {
       // is absent because it would not have meant anything.
       reportsUnassisted: Boolean(target.unassisted),
       unassistedGap: target.unassistedGap ?? null,
+      historyDays: historyDays === null ? null : Math.floor(historyDays),
+      shortHistory,
       skippedNoOps,
       superseded,
       runs: runs.length,
