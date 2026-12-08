@@ -55,6 +55,11 @@ import {
   pickMatchedReleases,
 } from "./lib/matched-history.mjs";
 import {
+  RUN_HISTORY_VERSION,
+  loadRunHistory,
+  mergeRuns,
+} from "./lib/run-history.mjs";
+import {
   api,
   downloadAsset,
   downloadFile,
@@ -77,6 +82,16 @@ const LLM_MONTHS = Number(process.env.LLM_MONTHS || 6);
 const BANDWIDTH_MONTHS = Number(process.env.BANDWIDTH_MONTHS || 3);
 const MOVIE_404_MONTHS = Number(process.env.MOVIE_404_MONTHS || 2);
 const RUN_WINDOW_DAYS = Number(process.env.RUN_WINDOW_DAYS || 30);
+// How long a run stays in the site's own record of runs - see
+// lib/run-history.mjs. Longer than the window, so the window can be widened
+// without waiting for the record to fill.
+const RUN_HISTORY_DAYS = Math.max(
+  Number(process.env.RUN_HISTORY_DAYS || 90),
+  RUN_WINDOW_DAYS,
+);
+// The repo whose `run-history` release holds that record: this one.
+const RUN_HISTORY_REPO =
+  process.env.GITHUB_REPOSITORY || "clusterflick/manage.clusterflick.com";
 const FLAP_RELEASES = Number(process.env.FLAP_RELEASES || 30);
 const ACCESSIBILITY_WEEKS = Number(process.env.ACCESSIBILITY_WEEKS || 26);
 const ACCESSIBILITY_DAILY_DAYS = Number(
@@ -893,6 +908,25 @@ async function fetchWorkflowRuns() {
   const collected = {};
   const empty = [];
 
+  // The site's own record of runs, for the ones GitHub has since deleted - see
+  // lib/run-history.mjs.
+  const history = await loadRunHistory(
+    RUN_HISTORY_REPO,
+    path.join(process.cwd(), ".cache"),
+  );
+  const historySince = Date.now() - RUN_HISTORY_DAYS * 86400000;
+  const recorded = {};
+  const keptFromHistory = {};
+  console.log(
+    `· run history … ${
+      history.state === "loaded"
+        ? `${Object.values(history.runs).flat().length} runs recorded`
+        : history.state === "none"
+          ? "none yet, starting one"
+          : `could not be read (${history.reason}) - going on with what GitHub lists, and not saving`
+    }`,
+  );
+
   for (const target of WORKFLOWS) {
     await step(
       `${target.name} runs`,
@@ -937,7 +971,6 @@ async function fetchWorkflowRuns() {
           inWindow = await readWindow();
         }
 
-        let skipped = 0;
         await mapWithConcurrency(inWindow, 6, async (run) => {
           const key = `${run.id}-${run.attempt}`;
           let timings = timingsCache[key];
@@ -977,8 +1010,23 @@ async function fetchWorkflowRuns() {
           }
           seen[key] = timings;
           Object.assign(run, timings);
-          if (run.didNothing) skipped += 1;
         });
+
+        // Runs GitHub no longer lists come back from the record, enriched as
+        // they were when it was written: they can't be looked up again, as
+        // their jobs went with them.
+        const listedIds = new Set(inWindow.map((run) => run.id));
+        recorded[target.key] = mergeRuns(
+          inWindow,
+          history.runs[target.key],
+          historySince,
+        );
+        inWindow = recorded[target.key].filter(
+          (run) => Date.parse(run.startedAt) >= since,
+        );
+        const kept = inWindow.filter((run) => !listedIds.has(run.id)).length;
+        keptFromHistory[target.key] = kept;
+        const skipped = inWindow.filter((run) => run.didNothing).length;
 
         await writeJson(path.join(OUT, "runs", `${target.key}.json`), inWindow);
         collected[target.key] = inWindow.length;
@@ -991,6 +1039,8 @@ async function fetchWorkflowRuns() {
         if (!inWindow.length) empty.push(target.name);
 
         return `${inWindow.length} in ${RUN_WINDOW_DAYS}d${skipped ? ` (${skipped} did nothing)` : ""}${
+          kept ? `, ${kept} of them kept from the run history` : ""
+        }${
           retried ? " after an empty first answer" : ""
         }${inWindow.length ? "" : " — nothing came back, reporting as no data"}`;
       },
@@ -1017,10 +1067,26 @@ async function fetchWorkflowRuns() {
     );
   }
 
+  // Saved by the workflow's `save-run-history` job, and only when this build
+  // read the record or found there wasn't one. A flow `step` skipped carries
+  // its recorded runs forward untouched.
+  const historyFile = path.join(OUT, "run-history.json");
+  if (history.state === "unavailable") {
+    await rm(historyFile, { force: true });
+  } else {
+    await writeJson(historyFile, {
+      version: RUN_HISTORY_VERSION,
+      savedAt: new Date().toISOString(),
+      days: RUN_HISTORY_DAYS,
+      runs: { ...history.runs, ...recorded },
+    });
+  }
+
   await writeJson(path.join(OUT, "runs", "meta.json"), {
     windowDays: RUN_WINDOW_DAYS,
     collectedAt: new Date().toISOString(),
     counts: collected,
+    history: { state: history.state, kept: keptFromHistory },
   });
 }
 

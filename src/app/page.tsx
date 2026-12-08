@@ -180,6 +180,15 @@ export default function OverviewPage() {
                       flow that did nothing - see the pipeline page. */}
                   <td className={styles.right}>
                     {workflow.runs === 0 ? "—" : count(workflow.runs)}
+                    {workflow.shortHistory && (
+                      <span
+                        className={styles.na}
+                        title={`These runs reach back ${workflow.historyDays} days, not ${pipeline.windowDays} - see the pipeline page`}
+                      >
+                        {" "}
+                        in {workflow.historyDays}d
+                      </span>
+                    )}
                   </td>
                   <td className={styles.right}>
                     {workflow.successRate === null ? (

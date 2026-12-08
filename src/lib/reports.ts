@@ -401,6 +401,11 @@ export type WorkflowReport = {
   reportsUnassisted: boolean;
   // Why the unassisted figure is left blank, when it is.
   unassistedGap: string | null;
+  // Whole days between the oldest run collected and the collection; null with
+  // no runs. `shortHistory` when that falls well short of the window, so every
+  // figure here covers fewer days than the page says.
+  historyDays: number | null;
+  shortHistory: boolean;
   skippedNoOps: number;
   superseded: number;
   runs: number;
@@ -563,6 +568,8 @@ export type OverviewReport = {
       reportsUnassisted: boolean;
       unassistedRate: number | null;
       unassistedGap: string | null;
+      historyDays: number | null;
+      shortHistory: boolean;
       medianDurationMs: number | null;
       lastRun: WorkflowRunRef | null;
     }[];

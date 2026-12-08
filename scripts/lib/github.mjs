@@ -50,9 +50,12 @@ export async function api(url, description) {
       const response = await fetch(url, { headers });
       if (response.ok) return response.json();
       if (!RETRYABLE.has(response.status) || attempt === ATTEMPTS) {
-        throw new Error(
+        const error = new Error(
           `GitHub returned ${response.status} ${response.statusText} for ${description}`,
         );
+        // Lets a caller tell "not there" (404) from "couldn't ask".
+        error.status = response.status;
+        throw error;
       }
       lastError = new Error(`${response.status} ${response.statusText}`);
     } catch (error) {

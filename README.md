@@ -191,6 +191,15 @@ the pages that carry them say so too:
   the duration chart in place of a duration. The rest carry a rerun-on-failure workflow or
   `cancel-in-progress`, where a later attempt says nothing about whether anyone
   was involved. It is left blank there rather than computed.
+- **Run history is the site's own, not only GitHub's.** Since 1 October 2026
+  GitHub deletes workflow runs older than the org's "check, workflow run,
+  status, artifact and log retention" setting, which had been 14 days since it
+  only covered logs - and for most of November every 30-day window here held 14
+  days of runs without saying so. Each build now merges the runs GitHub lists
+  into a record kept as the `run-history` release asset on this repo (90 days,
+  written by the workflow's `save-run-history` job), so a deleted run stays in
+  the window. Any flow whose runs still reach back less than the window gets a
+  "N of 30 days" pill on the pipeline page. See `scripts/lib/run-history.mjs`.
 - **Venues with no listings** is split by `programming`. Of 414 venues, 268 are
   occasional hosts — community centres, pubs, parks — which are empty almost all
   of the time by their nature. Only a silent _cinema_ means something is wrong.

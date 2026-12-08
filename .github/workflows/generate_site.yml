@@ -76,6 +76,46 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ./out
+      # Handed to `save-run-history` below. Absent when the fetch could not read
+      # the stored record, so that build saves nothing rather than a record
+      # missing the runs GitHub has already deleted.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: run-history
+          path: source-data/run-history.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+  # The site's own record of workflow runs, kept as a release asset on this repo
+  # because GitHub deletes runs past the org's retention - see
+  # scripts/lib/run-history.mjs. Its own job so that only this, and not the
+  # build with its `npm ci`, can write to the repo. From main only: a manual
+  # run from another branch builds, but doesn't rewrite the record.
+  save-run-history:
+    name: Save run history
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    needs: build
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - id: download
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: run-history
+          path: run-history
+      - name: Publish run history
+        if: steps.download.outcome == 'success' && hashFiles('run-history/run-history.json') != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/save-run-history.mjs run-history/run-history.json
 
   deploy:
     name: Deploy site
