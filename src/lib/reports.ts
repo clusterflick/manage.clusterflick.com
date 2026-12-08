@@ -861,7 +861,10 @@ export type MatchedSource =
 // latest release at all, none of its matches carry a score, the share that do
 // has fallen, or it is matching a far smaller share of the films than usual.
 export type MatchedFlagKind =
-  "missing" | "unscored" | "scores-fell" | "matches-fell";
+  | "missing"
+  | "unscored"
+  | "scores-fell"
+  | "matches-fell";
 
 export type MatchedFlag = {
   key: string;
@@ -875,12 +878,8 @@ export type MatchedSourceReport = {
   source: MatchedSource;
   // Null when the source is missing from the latest release.
   // `coverage` is `matched` as a share of the films in the release.
-  latest: {
-    matched: number;
-    scored: number;
-    share: number;
-    coverage: number;
-  } | null;
+  latest: { matched: number; scored: number; share: number; coverage: number }
+    | null;
   // Medians before the last fortnight; null without enough releases to say.
   baseline: { matched: number; share: number; coverage: number | null } | null;
   // One point per release; null where the source was missing.
@@ -914,7 +913,11 @@ export type MatchedReport =
 // departed page (a fault), and `unknown` one compared against a map too old to
 // say.
 export type LostUrlKind =
-  "retitled" | "listing" | "pruned" | "lost" | "unknown";
+  | "retitled"
+  | "listing"
+  | "pruned"
+  | "lost"
+  | "unknown";
 
 // One lost URL, with what the movie-redirects Worker does with it now.
 export type LostUrl = {
