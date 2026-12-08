@@ -859,12 +859,9 @@ export type MatchedSource =
 
 // What has gone wrong with a source, most severe first: it is not in the
 // latest release at all, none of its matches carry a score, the share that do
-// has fallen, or it is matching far fewer films than usual.
+// has fallen, or it is matching a far smaller share of the films than usual.
 export type MatchedFlagKind =
-  | "missing"
-  | "unscored"
-  | "scores-fell"
-  | "matches-fell";
+  "missing" | "unscored" | "scores-fell" | "matches-fell";
 
 export type MatchedFlag = {
   key: string;
@@ -877,12 +874,19 @@ export type MatchedFlag = {
 export type MatchedSourceReport = {
   source: MatchedSource;
   // Null when the source is missing from the latest release.
-  latest: { matched: number; scored: number; share: number } | null;
+  // `coverage` is `matched` as a share of the films in the release.
+  latest: {
+    matched: number;
+    scored: number;
+    share: number;
+    coverage: number;
+  } | null;
   // Medians before the last fortnight; null without enough releases to say.
-  baseline: { matched: number; share: number } | null;
+  baseline: { matched: number; share: number; coverage: number | null } | null;
   // One point per release; null where the source was missing.
   matchedSeries: (number | null)[];
   shareSeries: (number | null)[];
+  coverageSeries: (number | null)[];
 };
 
 export type MatchedReport =
@@ -897,7 +901,8 @@ export type MatchedReport =
         baselineGapDays: number;
         fallRatio: number;
       };
-      releases: { tag: string; publishedAt: string }[];
+      // `films`: how many films any source matched in the release.
+      releases: { tag: string; publishedAt: string; films: number | null }[];
       flags: MatchedFlag[];
       sources: MatchedSourceReport[];
     };
@@ -909,11 +914,7 @@ export type MatchedReport =
 // departed page (a fault), and `unknown` one compared against a map too old to
 // say.
 export type LostUrlKind =
-  | "retitled"
-  | "listing"
-  | "pruned"
-  | "lost"
-  | "unknown";
+  "retitled" | "listing" | "pruned" | "lost" | "unknown";
 
 // One lost URL, with what the movie-redirects Worker does with it now.
 export type LostUrl = {

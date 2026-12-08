@@ -13,13 +13,13 @@
 //
 // data-matched publishes once a day and every asset is small (the largest is
 // under 1MB), so this reads the last release of each day and keeps two numbers
-// per source.
+// per source, and how many films the release has between them all.
 
 import { londonDay } from "./stats.mjs";
 
 // Bumped whenever matchedSnapshotOf keeps something new, so a cached snapshot
 // missing it is rebuilt rather than read as though it were empty.
-export const MATCHED_SNAPSHOT_VERSION = 1;
+export const MATCHED_SNAPSHOT_VERSION = 2;
 
 const isNumber = (value) => typeof value === "number" && !Number.isNaN(value);
 
@@ -55,16 +55,23 @@ export function pickMatchedReleases(releases, { now = Date.now(), days }) {
 
 // `files` maps a source to its parsed asset. A source missing from the release
 // is left out rather than counted as zero, so the report can say it is missing.
+//
+// `films` is how many films any source matched. A source's match count moves
+// with the programme - from October to December 2026 the catalogue shrank by a
+// third and every source's count fell with it - so the report reads each
+// source's count against this rather than against its own past.
 export function matchedSnapshotOf(files) {
   const sources = {};
+  const films = new Set();
   for (const [source, scoreOf] of Object.entries(MATCHED_SOURCES)) {
     const data = files[source];
     if (!data) continue;
+    for (const id of Object.keys(data)) films.add(id);
     const matches = Object.values(data);
     sources[source] = {
       matched: matches.length,
       scored: matches.filter((match) => isNumber(scoreOf(match))).length,
     };
   }
-  return { version: MATCHED_SNAPSHOT_VERSION, sources };
+  return { version: MATCHED_SNAPSHOT_VERSION, films: films.size, sources };
 }
