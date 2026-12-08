@@ -25,7 +25,7 @@ function change(flag: MatchedFlag, source: MatchedSourceReport) {
     return baseline ? `${count(baseline.matched)} matches → none` : "—";
   }
   if (flag.kind === "matches-fell") {
-    return `${count(baseline?.matched ?? 0)} → ${count(latest?.matched ?? 0)}`;
+    return `${baseline?.coverage != null ? percent(baseline.coverage) : "—"} → ${percent(latest?.coverage ?? 0)} of films`;
   }
   return `${baseline ? percent(baseline.share) : "—"} → ${percent(latest?.share ?? 0)}`;
 }
@@ -163,8 +163,25 @@ export default function MatchingPage() {
       </Panel>
 
       <Panel
+        title="Share of films matched"
+        note="The share of the films in each release that each source matched, one point per release. Not every film is on every source - Bechdel and Metacritic only know some - so what matters is that each line holds where it usually does. This is what a fewer-matches flag is read from."
+      >
+        <LineChart
+          series={sources.map((source) => ({
+            key: source.source,
+            label: SOURCE_LABEL[source.source],
+            values: source.coverageSeries,
+            slot: SOURCE_SLOT[source.source],
+          }))}
+          labels={labels}
+          format="percent"
+          height={240}
+        />
+      </Panel>
+
+      <Panel
         title="Films matched"
-        note="How many films each source matched, one point per release. These move with the programme - a busy week has more films to match - so read them against each other: a source falling while the rest hold is the one to look at."
+        note="How many films each source matched, one point per release. These move with the programme - a busy week has more films to match, a quiet month fewer - which is why the flag reads the share above rather than these."
       >
         <LineChart
           series={sources.map((source) => ({
@@ -194,9 +211,12 @@ export default function MatchingPage() {
           <li>
             <strong>Missing</strong>: the source is not in the latest release.{" "}
             <strong>No scores</strong>: it matched films and none carry a score.{" "}
-            <strong>Fewer scores</strong> and <strong>fewer matches</strong>:
-            under {fallPercent} of usual. Over 90 days of normal running the
-            lowest either fell was 82% of usual.
+            <strong>Fewer scores</strong>: the share of its matches carrying a
+            score is under {fallPercent} of usual.{" "}
+            <strong>Fewer matches</strong>: the share of the release&apos;s
+            films it matched is under {fallPercent} of usual - a share, not a
+            count, so a smaller programme does not raise it. In normal running
+            the lowest either fell was 82% of usual.
           </li>
           <li>
             The score is the one the website shows for that source. A rating the

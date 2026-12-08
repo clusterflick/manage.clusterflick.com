@@ -10,14 +10,23 @@
 //
 // match now refuses to publish a source with no matches, or none carrying a
 // score. This is for everything short of that: a source whose share of scored
-// matches, or whose number of matches, falls well below where it usually sits.
+// matches, or whose share of the release's films it matched, falls well below
+// where it usually sits.
 //
-// The thresholds were set against the 90 daily releases from 14 August to
-// 11 November 2026. Outside the Rotten Tomatoes break, the lowest any source's
-// scored share fell in a single release was 82% of its usual level
-// (Letterboxd, which has days where many new films have too few ratings), and
-// the lowest its match count fell was 86% (the programme moves). Both lines
-// sit below that, so a flag is a break rather than a quiet day.
+// Matches are read as a share of the films in the release, not as a count. The
+// count moves with the programme: from early October to early December 2026
+// the catalogue went from about 2,000 films to about 1,200, every source's
+// count fell by around a third with it, and a check on the count flagged four
+// sources whose matching was as good as ever.
+//
+// The scored-share line was set against the 90 daily releases from 14 August
+// to 11 November 2026: outside the Rotten Tomatoes break, the lowest any
+// source's fell in a single release was 82% of its usual level (Letterboxd,
+// which has days where many new films have too few ratings). The share of
+// films matched holds closer still: across releases from 1 September to
+// 7 December 2026 the lowest any source's fell was 88% of its usual level
+// (Bechdel, which only knows some films). Both lines sit below that, so a flag
+// is a break rather than a quiet day.
 
 import { MATCHED_SOURCES } from "./matched-history.mjs";
 import { median, rate, round } from "./stats.mjs";
@@ -64,12 +73,20 @@ export default function buildMatchedReport({ history }) {
 
   const shareOf = (counts) =>
     counts && counts.matched > 0 ? rate(counts.scored, counts.matched) : null;
+  // The share of the release's films a source matched.
+  const coverageIn = (release, counts) =>
+    counts && release.films > 0 ? rate(counts.matched, release.films) : null;
 
   const flags = [];
   const sources = Object.keys(MATCHED_SOURCES).map((source) => {
     const countsIn = (release) => release.sources[source] ?? null;
     const current = countsIn(latest);
-    const baselineCounts = baselineReleases.map(countsIn).filter(Boolean);
+    const coverageOf = (release) => coverageIn(release, countsIn(release));
+    const baselineWith = baselineReleases.filter(countsIn);
+    const baselineCounts = baselineWith.map(countsIn);
+    const baselineCoverage = baselineWith
+      .map(coverageOf)
+      .filter((coverage) => coverage !== null);
     const baseline =
       baselineCounts.length >= MIN_BASELINE_RELEASES
         ? {
@@ -77,6 +94,10 @@ export default function buildMatchedReport({ history }) {
               median(baselineCounts.map(({ matched }) => matched)),
             ),
             share: round(median(baselineCounts.map(shareOf))),
+            coverage:
+              baselineCoverage.length >= MIN_BASELINE_RELEASES
+                ? round(median(baselineCoverage))
+                : null,
           }
         : null;
 
@@ -103,11 +124,16 @@ export default function buildMatchedReport({ history }) {
             (shareOf(countsIn(release)) ?? 0) < baseline.share * FALL_RATIO,
         );
       }
-      if (current.matched < baseline.matched * FALL_RATIO) {
+      const coverage = coverageOf(latest);
+      if (
+        baseline.coverage !== null &&
+        coverage !== null &&
+        coverage < baseline.coverage * FALL_RATIO
+      ) {
         raise(
           "matches-fell",
           (release) =>
-            (countsIn(release)?.matched ?? 0) < baseline.matched * FALL_RATIO,
+            (coverageOf(release) ?? 0) < baseline.coverage * FALL_RATIO,
         );
       }
     }
@@ -119,6 +145,7 @@ export default function buildMatchedReport({ history }) {
             matched: current.matched,
             scored: current.scored,
             share: round(shareOf(current) ?? 0),
+            coverage: round(coverageOf(latest) ?? 0),
           }
         : null,
       baseline,
@@ -128,6 +155,10 @@ export default function buildMatchedReport({ history }) {
       shareSeries: history.map((release) => {
         const share = shareOf(countsIn(release));
         return share === null ? null : round(share);
+      }),
+      coverageSeries: history.map((release) => {
+        const coverage = coverageOf(release);
+        return coverage === null ? null : round(coverage);
       }),
     };
   });
@@ -150,7 +181,11 @@ export default function buildMatchedReport({ history }) {
       baselineGapDays: BASELINE_GAP_DAYS,
       fallRatio: FALL_RATIO,
     },
-    releases: history.map(({ tag, publishedAt }) => ({ tag, publishedAt })),
+    releases: history.map(({ tag, publishedAt, films }) => ({
+      tag,
+      publishedAt,
+      films: films ?? null,
+    })),
     flags,
     sources,
   };
