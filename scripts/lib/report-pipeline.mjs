@@ -8,11 +8,11 @@
 //                      attempt an automatic re-run makes when that re-run
 //                      started it. Only meaningful on retrieve, transform and
 //                      match. The `nick-fields/retry` wrappers inside their
-//                      jobs retry *within* a step; transform and match have no
+//                      jobs retry *within* a step; transform has no
 //                      auto-rerun workflow, so `run_attempt` only goes past 1
-//                      there because a person clicked re-run. Retrieve does
-//                      (`autoRerun` in lib/workflows.mjs), and its attempt is
-//                      told from a person's by `triggering_actor`. The rest
+//                      there because a person clicked re-run. Retrieve and
+//                      match do (`autoRerun` in lib/workflows.mjs), and their
+//                      attempt is told from a person's by `triggering_actor`. The rest
 //                      carry rerun-on-failure workflows or
 //                      `cancel-in-progress`, where a later attempt says nothing
 //                      about whether anyone was involved.
