@@ -282,128 +282,140 @@ export default function OverviewPage() {
         </>
       )}
 
-      {accessibility && (
-        <>
-          <h2 className={styles.sectionHeading}>Accessibility</h2>
-          <StatGrid>
-            <StatTile
-              label="Tags fallen away"
-              value={count(accessibility.lost)}
-              detail={
-                accessibility.lost
-                  ? `${accessibility.worst
-                      .map(({ source }) => source)
-                      .join(
-                        ", ",
-                      )}${accessibility.lost > accessibility.worst.length ? " and more" : ""} — a source that has stopped carrying a tag it used to`
-                  : `Every tag is near its usual share across ${accessibility.sourcesMeasured} sources over ${accessibility.days} days`
-              }
-              severity={accessibility.lost ? "serious" : "good"}
-              severityLabel={accessibility.lost ? "Check" : undefined}
-              href="/accessibility"
-            />
-          </StatGrid>
-        </>
-      )}
+      {/* Single-tile sections, paired so each tile isn't stretched across
+          the page. An absent section leaves its partner alone in the row. */}
+      <div className={styles.pair}>
+        <div>
+          {accessibility && (
+            <>
+              <h2 className={styles.sectionHeading}>Accessibility</h2>
+              <StatGrid>
+                <StatTile
+                  label="Tags fallen away"
+                  value={count(accessibility.lost)}
+                  detail={
+                    accessibility.lost
+                      ? `${accessibility.worst
+                          .map(({ source }) => source)
+                          .join(
+                            ", ",
+                          )}${accessibility.lost > accessibility.worst.length ? " and more" : ""} — a source that has stopped carrying a tag it used to`
+                      : `Every tag is near its usual share across ${accessibility.sourcesMeasured} sources over ${accessibility.days} days`
+                  }
+                  severity={accessibility.lost ? "serious" : "good"}
+                  severityLabel={accessibility.lost ? "Check" : undefined}
+                  href="/accessibility"
+                />
+              </StatGrid>
+            </>
+          )}
+        </div>
+        <div>
+          {occasions && (
+            <>
+              <h2 className={styles.sectionHeading}>Occasions</h2>
+              <StatGrid>
+                <StatTile
+                  label="Occasions to check"
+                  value={
+                    occasions.flagsFrom
+                      ? "—"
+                      : count(occasions.lost + occasions.appeared)
+                  }
+                  detail={
+                    occasions.flagsFrom
+                      ? `Collecting history: flags start around ${dateLabel(occasions.flagsFrom)}`
+                      : occasions.lost + occasions.appeared
+                        ? `${occasions.worst
+                            .map(
+                              ({ source, occasion }) =>
+                                `${source}: ${OCCASION_LABEL[occasion]}`,
+                            )
+                            .join(", ")}${
+                            occasions.lost + occasions.appeared >
+                            occasions.worst.length
+                              ? " and more"
+                              : ""
+                          } — an occasion that has fallen away or newly appeared`
+                        : `Every occasion is near its usual share across ${occasions.sourcesMeasured} sources over ${occasions.days} days`
+                  }
+                  severity={
+                    occasions.flagsFrom
+                      ? undefined
+                      : occasions.lost
+                        ? "serious"
+                        : occasions.appeared
+                          ? "warning"
+                          : "good"
+                  }
+                  severityLabel={
+                    !occasions.flagsFrom && occasions.lost + occasions.appeared
+                      ? "Check"
+                      : undefined
+                  }
+                  href="/occasions"
+                />
+              </StatGrid>
+            </>
+          )}
+        </div>
+      </div>
 
-      {occasions && (
-        <>
-          <h2 className={styles.sectionHeading}>Occasions</h2>
-          <StatGrid>
-            <StatTile
-              label="Occasions to check"
-              value={
-                occasions.flagsFrom
-                  ? "—"
-                  : count(occasions.lost + occasions.appeared)
-              }
-              detail={
-                occasions.flagsFrom
-                  ? `Collecting history: flags start around ${dateLabel(occasions.flagsFrom)}`
-                  : occasions.lost + occasions.appeared
-                    ? `${occasions.worst
-                        .map(
-                          ({ source, occasion }) =>
-                            `${source}: ${OCCASION_LABEL[occasion]}`,
-                        )
-                        .join(", ")}${
-                        occasions.lost + occasions.appeared >
-                        occasions.worst.length
-                          ? " and more"
-                          : ""
-                      } — an occasion that has fallen away or newly appeared`
-                    : `Every occasion is near its usual share across ${occasions.sourcesMeasured} sources over ${occasions.days} days`
-              }
-              severity={
-                occasions.flagsFrom
-                  ? undefined
-                  : occasions.lost
-                    ? "serious"
-                    : occasions.appeared
-                      ? "warning"
-                      : "good"
-              }
-              severityLabel={
-                !occasions.flagsFrom && occasions.lost + occasions.appeared
-                  ? "Check"
-                  : undefined
-              }
-              href="/occasions"
-            />
-          </StatGrid>
-        </>
-      )}
-
-      {matched && (
-        <>
-          <h2 className={styles.sectionHeading}>Matching</h2>
-          <StatGrid>
-            <StatTile
-              label="Rating sources to check"
-              value={count(matched.flags.length)}
-              detail={
-                matched.flags.length
-                  ? matched.flags
-                      .map(
-                        ({ source, kind }) =>
-                          `${SOURCE_LABEL[source]}: ${KIND_LABEL[kind]}`,
-                      )
-                      .join(", ")
-                  : `All ${matched.sources} sources matching and scoring as usual over ${matched.days} days`
-              }
-              severity={matched.flags.length ? "critical" : "good"}
-              severityLabel={matched.flags.length ? "Check" : undefined}
-              href="/matching"
-            />
-          </StatGrid>
-        </>
-      )}
-
-      {movie404 && (
-        <>
-          <h2 className={styles.sectionHeading}>Film URLs</h2>
-          <StatGrid>
-            <StatTile
-              label="Lost film URLs to check"
-              value={count(movie404.review)}
-              detail={
-                movie404.lostFilms
-                  ? `${count(movie404.lostFilms)} showing films left without a departed page`
-                  : `Of ${count(movie404.lost)} that stopped being pages over ${count(movie404.deploys)} ${movie404.deploys === 1 ? "deploy" : "deploys"} in ${movie404.days} days; ${count(movie404.redirected)} now redirect`
-              }
-              severity={
-                movie404.lostFilms
-                  ? "critical"
-                  : movie404.review
-                    ? "warning"
-                    : "good"
-              }
-              severityLabel={movie404.lostFilms ? "Check" : undefined}
-              href="/film-urls"
-            />
-          </StatGrid>
-        </>
-      )}
+      <div className={styles.pair}>
+        <div>
+          {matched && (
+            <>
+              <h2 className={styles.sectionHeading}>Matching</h2>
+              <StatGrid>
+                <StatTile
+                  label="Rating sources to check"
+                  value={count(matched.flags.length)}
+                  detail={
+                    matched.flags.length
+                      ? matched.flags
+                          .map(
+                            ({ source, kind }) =>
+                              `${SOURCE_LABEL[source]}: ${KIND_LABEL[kind]}`,
+                          )
+                          .join(", ")
+                      : `All ${matched.sources} sources matching and scoring as usual over ${matched.days} days`
+                  }
+                  severity={matched.flags.length ? "critical" : "good"}
+                  severityLabel={matched.flags.length ? "Check" : undefined}
+                  href="/matching"
+                />
+              </StatGrid>
+            </>
+          )}
+        </div>
+        <div>
+          {movie404 && (
+            <>
+              <h2 className={styles.sectionHeading}>Film URLs</h2>
+              <StatGrid>
+                <StatTile
+                  label="Lost film URLs to check"
+                  value={count(movie404.review)}
+                  detail={
+                    movie404.lostFilms
+                      ? `${count(movie404.lostFilms)} showing films left without a departed page`
+                      : `Of ${count(movie404.lost)} that stopped being pages over ${count(movie404.deploys)} ${movie404.deploys === 1 ? "deploy" : "deploys"} in ${movie404.days} days; ${count(movie404.redirected)} now redirect`
+                  }
+                  severity={
+                    movie404.lostFilms
+                      ? "critical"
+                      : movie404.review
+                        ? "warning"
+                        : "good"
+                  }
+                  severityLabel={movie404.lostFilms ? "Check" : undefined}
+                  href="/film-urls"
+                />
+              </StatGrid>
+            </>
+          )}
+        </div>
+      </div>
 
       {bandwidth && (
         <>
