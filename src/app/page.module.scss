@@ -93,3 +93,17 @@
   color: var(--text-muted);
   font-size: 0.79rem;
 }
+
+// Two single-tile sections side by side. The gap matches StatGrid's, so the
+// pair lines up with the four-tile rows above and below it; under ~660px of
+// content the columns stack.
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  column-gap: 12px;
+}
+
+// An empty column (its section had no data) would otherwise hold a gap.
+.pair > :empty {
+  display: none;
+}
