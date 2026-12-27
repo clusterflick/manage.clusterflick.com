@@ -260,7 +260,7 @@ export default function OverviewPage() {
             />
             <StatTile
               label="Failing now"
-              value={`${health.failingNow.length} / ${health.venues}`}
+              value={`${health.failingNow.length} / ${health.venuesProbedNow}`}
               detail={
                 health.failingNow.length
                   ? health.failingNow.join(", ")

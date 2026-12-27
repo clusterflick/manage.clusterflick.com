@@ -480,6 +480,7 @@ export type HealthVenue = {
   durationMs: { median: number | null; p90: number | null };
   requests: number | null;
   lastProbedAt: string;
+  stillProbed: boolean;
   latestFailed: boolean;
   currentOutage: {
     since: string;
@@ -515,6 +516,7 @@ export type HealthReport = {
     failures: number;
     failureRate: number;
     venuesWithFailures: number;
+    venuesProbedNow: number;
     failingNow: string[];
   };
   byCycle: {
@@ -579,6 +581,7 @@ export type OverviewReport = {
     venues: number;
     probes: number;
     failureRate: number;
+    venuesProbedNow: number;
     failingNow: string[];
   } | null;
   accessibility: {

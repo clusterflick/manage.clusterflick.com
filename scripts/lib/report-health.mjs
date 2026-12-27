@@ -31,6 +31,13 @@ const GRANULARITY_METRIC = {
   "film-and-date-totals": null,
 };
 
+// How long a source can go unprobed before its last probe stops saying anything
+// about now. Cycles are hourly, so a day is far more than a lost upload or a
+// skipped cycle; a source quiet for that long while others are still being
+// probed has left the pipeline. Without this a removed venue whose last probe
+// failed reads as failing until that probe ages out of the window.
+const UNPROBED_AFTER_MS = 24 * 60 * 60 * 1000;
+
 const failed = (row) => Boolean(row.reason) || !row.counts;
 
 const failureKind = (row) => row.reason?.kind ?? "no-counts";
@@ -104,6 +111,13 @@ export default function buildHealthReport(rows) {
     .map(([cycle, at]) => ({ cycle, at }))
     .sort((a, b) => a.at.localeCompare(b.at));
 
+  // Measured from the newest probe of any source rather than the clock, so the
+  // whole health workflow stopping doesn't clear every failure off the page.
+  const newestProbeMs = rows.reduce(
+    (newest, row) => Math.max(newest, Date.parse(row.at)),
+    0,
+  );
+
   const venues = [...groupBy(rows, (row) => row.venue)]
     .map(([venue, venueRows]) => {
       const ordered = [...venueRows].sort((a, b) => a.at.localeCompare(b.at));
@@ -115,6 +129,9 @@ export default function buildHealthReport(rows) {
       const films = ok.map((row) => row.counts.films ?? 0);
       const granularity = ordered[ordered.length - 1].granularity;
       const metric = GRANULARITY_METRIC[granularity];
+      const lastProbedAt = ordered[ordered.length - 1].at;
+      const stillProbed =
+        newestProbeMs - Date.parse(lastProbedAt) <= UNPROBED_AFTER_MS;
 
       return {
         venue,
@@ -160,13 +177,16 @@ export default function buildHealthReport(rows) {
         requests: ordered.length
           ? Math.round(mean(ordered.map((row) => row.requests)))
           : null,
-        lastProbedAt: ordered[ordered.length - 1].at,
+        lastProbedAt,
+        // False once a source has dropped out of the probes. Its history stays
+        // in the table, but it can't be failing now.
+        stillProbed,
         // Whether the source is failing right now, as opposed to having failed
         // at some point in the window - the question the overview asks.
-        latestFailed: failed(ordered[ordered.length - 1]),
+        latestFailed: stillProbed && failed(ordered[ordered.length - 1]),
         // The unbroken run of failures the source is in now, if any: when it
         // started, how many probes long it is, and what the latest one said.
-        currentOutage: currentOutage(ordered),
+        currentOutage: stillProbed ? currentOutage(ordered) : null,
         failureSummary: summariseFailures(failures),
         // Films per cycle, indexed against the shared `cycles` list above -
         // the shape that shows a source quietly shedding listings before it
@@ -219,6 +239,8 @@ export default function buildHealthReport(rows) {
       failures: allFailures.length,
       failureRate: round(rate(allFailures.length, rows.length)),
       venuesWithFailures: new Set(allFailures.map((row) => row.venue)).size,
+      // How many sources are still being probed: what `failingNow` is out of.
+      venuesProbedNow: venues.filter((venue) => venue.stillProbed).length,
       // Sources whose most recent probe came back with nothing. A source that
       // failed once a week ago and has answered every probe since is not
       // this.

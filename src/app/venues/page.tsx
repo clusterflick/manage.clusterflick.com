@@ -112,7 +112,8 @@ export default function VenuesPage() {
           </div>
         ) : (
           <p className={styles.allClear}>
-            All {health.window.venues} sources answered their latest probe.
+            All {health.totals.venuesProbedNow} sources answered their latest
+            probe.
           </p>
         )}
       </Panel>
