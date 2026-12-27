@@ -91,6 +91,7 @@ function buildOverview(
           venues: health.window.venues,
           probes: health.window.probes,
           failureRate: health.totals.failureRate,
+          venuesProbedNow: health.totals.venuesProbedNow,
           failingNow: health.totals.failingNow,
         },
     accessibility: accessibility.empty
