@@ -28,9 +28,11 @@ export default function ReviewTable({ urls }: { urls: ReviewUrl[] }) {
           header: "URL",
           render: (url) => (
             <>
-              <a href={siteUrl(url.path)} className={styles.path}>
-                {url.path}
-              </a>
+              <div className={styles.pathBlock}>
+                <a href={siteUrl(url.path)} className={styles.path}>
+                  {url.path}
+                </a>
+              </div>
               <div className={styles.subFigure}>{KIND_LABEL[url.kind]}</div>
             </>
           ),
@@ -51,7 +53,7 @@ export default function ReviewTable({ urls }: { urls: ReviewUrl[] }) {
                 {outcomeLabel(url)}
               </StatusPill>
               {url.outcome === "redirect" && (
-                <div className={styles.subFigure}>
+                <div className={`${styles.subFigure} ${styles.pathBlock}`}>
                   →{" "}
                   <a href={siteUrl(url.location)} className={styles.path}>
                     {url.location}
