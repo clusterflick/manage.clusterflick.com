@@ -27,9 +27,11 @@ export default function UrlsTable({ urls }: { urls: LostUrl[] }) {
           key: "path",
           header: "URL",
           render: (url) => (
-            <a href={siteUrl(url.path)} className={styles.path}>
-              {url.path}
-            </a>
+            <div className={styles.pathBlock}>
+              <a href={siteUrl(url.path)} className={styles.path}>
+                {url.path}
+              </a>
+            </div>
           ),
           sortValue: (url) => url.path,
         },
@@ -48,7 +50,7 @@ export default function UrlsTable({ urls }: { urls: LostUrl[] }) {
                 {outcomeLabel(url)}
               </StatusPill>
               {url.outcome === "redirect" && (
-                <div className={styles.subFigure}>
+                <div className={`${styles.subFigure} ${styles.pathBlock}`}>
                   →{" "}
                   <a href={siteUrl(url.location)} className={styles.path}>
                     {url.location}

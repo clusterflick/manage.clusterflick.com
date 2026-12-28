@@ -85,7 +85,16 @@
 .path {
   font-family: var(--font-mono);
   font-size: 0.8rem;
-  word-break: break-all;
+  // Breaks at a slug's hyphens first, and mid-word only when it has to.
+  overflow-wrap: anywhere;
+}
+
+// A path can break anywhere, so on a phone the table squeezes its column to a
+// few characters a line. Hold it open and let the table scroll sideways.
+.pathBlock {
+  @media (max-width: 720px) {
+    min-width: 240px;
+  }
 }
 
 .twoUp {
