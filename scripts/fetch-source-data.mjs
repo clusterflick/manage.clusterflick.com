@@ -60,6 +60,7 @@ import {
   mergeRuns,
 } from "./lib/run-history.mjs";
 import {
+  EMPTY_RETRY_MS,
   api,
   downloadAsset,
   downloadFile,
@@ -99,9 +100,6 @@ const ACCESSIBILITY_DAILY_DAYS = Number(
 );
 const MATCHED_DAYS = Number(process.env.MATCHED_DAYS || 90);
 const SKIP_EXISTING = process.env.SKIP_EXISTING === "true";
-// How long to wait before asking again for a flow's runs when the first answer
-// held none - see `fetchWorkflowRuns`.
-const EMPTY_RETRY_MS = 5000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -217,13 +215,17 @@ function snapshotOf(combined) {
   };
 }
 
+const hasCombinedData = (release) =>
+  release.assets.some((asset) => asset.name === "combined-data.json");
+
 async function fetchCombinedHistory() {
   const dir = path.join(OUT, "combined-history");
   await step("combined history", path.join(dir, "index.json"), async () => {
-    const releases = (await listReleases("clusterflick/data-combined"))
-      .filter((release) =>
-        release.assets.some((a) => a.name === "combined-data.json"),
-      )
+    const releases = (
+      await listReleases("clusterflick/data-combined", {
+        usable: hasCombinedData,
+      })
+    )
       .sort((a, b) => a.published_at.localeCompare(b.published_at))
       .slice(-FLAP_RELEASES);
     // The newest is usually the one fetchPipelineOutput just downloaded.
@@ -309,10 +311,9 @@ async function fetchSparseHistory() {
       const since =
         Date.now() - (ACCESSIBILITY_WEEKS * 7 + 1) * 24 * 60 * 60 * 1000;
       const releases = pickAccessibilityReleases(
-        (await listReleasesSince("clusterflick/data-combined", since)).filter(
-          (release) =>
-            release.assets.some((a) => a.name === "combined-data.json"),
-        ),
+        await listReleasesSince("clusterflick/data-combined", since, {
+          usable: hasCombinedData,
+        }),
         { dailyDays: ACCESSIBILITY_DAILY_DAYS, weeks: ACCESSIBILITY_WEEKS },
       );
       // The newest is usually the one fetchPipelineOutput just downloaded.

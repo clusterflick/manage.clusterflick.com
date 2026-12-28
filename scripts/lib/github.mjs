@@ -74,23 +74,68 @@ export async function api(url, description) {
   throw lastError;
 }
 
+// How long to wait before asking again when a list that can't be empty is.
+export const EMPTY_RETRY_MS = 5000;
+
+const hasAssets = (release) => release.assets.length > 0;
+
+// Every repo listed here publishes at least daily, so a list with no usable
+// release in it is GitHub failing to answer, with a 200 that `api` has no
+// reason to retry. On 28 December 2026 one build got no usable data-combined
+// releases that way, having just downloaded the latest. Asked once more after
+// a pause, then thrown: carried on with, an empty list clears the caches of
+// every release in them and publishes pages that say there is no history.
+async function requireReleases(repo, list, usable) {
+  let listed = await list();
+  let releases = listed.filter(usable);
+  if (!releases.length) {
+    await sleep(EMPTY_RETRY_MS);
+    listed = await list();
+    releases = listed.filter(usable);
+  }
+  if (!releases.length) {
+    throw new Error(
+      `GitHub listed no usable releases for ${repo}, twice (${listed.length} listed)`,
+    );
+  }
+  return releases;
+}
+
 // Releases come back newest-first. `perPage` past 100 needs paging, which
 // nothing here wants yet: the health window is days and the LLM log is months.
-export async function listReleases(repo, perPage = 100) {
-  return api(
-    `https://api.github.com/repos/${repo}/releases?per_page=${perPage}`,
-    `${repo} releases`,
+// Only the releases `usable` accepts are returned, and there is always one -
+// see `requireReleases`.
+export async function listReleases(
+  repo,
+  { perPage = 100, usable = hasAssets } = {},
+) {
+  return requireReleases(
+    repo,
+    () =>
+      api(
+        `https://api.github.com/repos/${repo}/releases?per_page=${perPage}`,
+        `${repo} releases`,
+      ),
+    usable,
   );
 }
 
 // Every release published since `since`, newest first, paging until one older
 // than that turns up. For the windows longer than a single page reaches -
 // data-combined publishes several times a day, so 100 releases is about six
-// weeks of it.
+// weeks of it. `usable` is as for `listReleases`.
 const MAX_RELEASE_PAGES = 15;
 
-export async function listReleasesSince(repo, since) {
+export async function listReleasesSince(
+  repo,
+  since,
+  { usable = hasAssets } = {},
+) {
   const cutoff = new Date(since).toISOString();
+  return requireReleases(repo, () => readReleasesSince(repo, cutoff), usable);
+}
+
+async function readReleasesSince(repo, cutoff) {
   const releases = [];
   for (let page = 1; page <= MAX_RELEASE_PAGES; page += 1) {
     const batch = await api(
