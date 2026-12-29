@@ -12,7 +12,7 @@ import {
 } from "./scale";
 import { tickFormatter, VALUE_FORMAT, type FormatKey } from "./formatters";
 import styles from "./chart.module.scss";
-import { tooltipPosition } from "./tooltip-position";
+import { useTooltipPlacement } from "./tooltip-placement";
 
 export type Series = {
   key: string;
@@ -151,6 +151,28 @@ export default function LineChart({
   };
 
   const hasHover = hover !== null;
+  const hoveredY = hasHover
+    ? series
+        .map((entry) => entry.values[hover])
+        .filter(
+          (value): value is number => value !== null && value !== undefined,
+        )
+        .map((value) => scale.y(value))
+    : [];
+  const { tooltipRef, style: tooltipStyle } = useTooltipPlacement(
+    svgRef,
+    width,
+    hasHover && hoveredY.length > 0
+      ? {
+          x: scale.x(hover),
+          top: Math.min(...hoveredY),
+          bottom: Math.max(...hoveredY),
+          floor: height - 26,
+          // The hover dot's radius plus its ring.
+          halfWidth: 6.5,
+        }
+      : null,
+  );
   const formatValue = VALUE_FORMAT[format];
   const tickLabel = tickFormatter(format, ticks);
 
@@ -318,8 +340,9 @@ export default function LineChart({
 
       {hasHover && (
         <div
+          ref={tooltipRef}
           className={styles.tooltip}
-          style={tooltipPosition(scale.x(hover) / width)}
+          style={tooltipStyle}
           role="status"
         >
           <div className={styles.tooltipTitle}>{labels[hover]}</div>
