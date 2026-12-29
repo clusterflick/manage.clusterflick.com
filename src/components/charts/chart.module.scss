@@ -61,7 +61,10 @@
 .tooltip {
   position: absolute;
   top: 4px;
-  // Horizontal placement is set inline - see tooltip-position.ts.
+  // Placement is set inline - see tooltip-position.ts and tooltip-placement.ts.
+  // Sized to its content rather than to the room left of its anchor, so it is
+  // the same size wherever it is put and can be measured before it moves.
+  width: max-content;
   min-width: 150px;
   max-width: 260px;
   background: var(--surface-1);

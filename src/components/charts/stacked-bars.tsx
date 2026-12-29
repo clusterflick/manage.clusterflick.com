@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { niceStep } from "./scale";
 import { tickFormatter, VALUE_FORMAT, type FormatKey } from "./formatters";
 import styles from "./chart.module.scss";
-import { tooltipPosition } from "./tooltip-position";
+import { useTooltipPlacement } from "./tooltip-placement";
 
 export type StackSeries = {
   key: string;
@@ -94,6 +94,7 @@ export default function StackedBars({
     );
   }
   const [hover, setHover] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const width = 720;
   // Marker labels get a band of their own above the plot, a row each, so no
   // bar or overlay point can reach up and run through them. The band is added
@@ -231,9 +232,31 @@ export default function StackedBars({
     return ordered.map((entry, row) => ({ ...entry, y: 8 + row * 14 }));
   })();
 
+  // The hovered bar's marks run from its top - or the overlay's point, if
+  // that's higher - down to the baseline.
+  const { tooltipRef, style: tooltipStyle } = useTooltipPlacement(
+    svgRef,
+    width,
+    hover === null
+      ? null
+      : {
+          x: xOf(hover),
+          top: Math.min(
+            baseline - hOf(heightOf(totals[hover], hover)),
+            overlay && overlayAxis
+              ? overlayAxis.yOf(overlay.values[hover] ?? 0) - 4
+              : baseline,
+          ),
+          bottom: baseline,
+          floor: baseline,
+          halfWidth: barWidthOf(hover) / 2,
+        },
+  );
+
   return (
     <div className={styles.wrap}>
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${width} ${svgHeight}`}
         className={styles.svg}
         style={{ aspectRatio: `${width} / ${svgHeight}` }}
@@ -393,8 +416,9 @@ export default function StackedBars({
 
       {hover !== null && (
         <div
+          ref={tooltipRef}
           className={styles.tooltip}
-          style={tooltipPosition(xOf(hover) / width)}
+          style={tooltipStyle}
           role="status"
         >
           <div className={styles.tooltipTitle}>{labels[hover]}</div>

@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { makeScale, niceDomain, ticksFor } from "./scale";
 import { tickFormatter, VALUE_FORMAT, type FormatKey } from "./formatters";
 import styles from "./chart.module.scss";
 import barStyles from "./bar-chart.module.scss";
-import { tooltipPosition } from "./tooltip-position";
+import { useTooltipPlacement } from "./tooltip-placement";
 
 export type Bar = {
   label: string;
@@ -36,6 +36,7 @@ function labelledIndices(length: number, maximum = 6): Set<number> {
 
 export default function BarChart({ bars, height = 220, format }: Props) {
   const [hover, setHover] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const width = 720;
 
   const { scale, ticks, barWidth } = useMemo(() => {
@@ -54,10 +55,24 @@ export default function BarChart({ bars, height = 220, format }: Props) {
   const formatValue = VALUE_FORMAT[format];
   const tickLabel = tickFormatter(format, ticks);
   const showLabel = labelledIndices(bars.length, 8);
+  const { tooltipRef, style: tooltipStyle } = useTooltipPlacement(
+    svgRef,
+    width,
+    hover === null
+      ? null
+      : {
+          x: scale.x(hover),
+          top: Math.min(scale.y(bars[hover].value), baseline),
+          bottom: Math.max(scale.y(bars[hover].value), baseline),
+          floor: baseline,
+          halfWidth: barWidth / 2,
+        },
+  );
 
   return (
     <div className={styles.wrap}>
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${width} ${height}`}
         className={styles.svg}
         style={{ aspectRatio: `${width} / ${height}` }}
@@ -133,8 +148,9 @@ export default function BarChart({ bars, height = 220, format }: Props) {
 
       {hover !== null && (
         <div
+          ref={tooltipRef}
           className={styles.tooltip}
-          style={tooltipPosition(scale.x(hover) / width)}
+          style={tooltipStyle}
           role="status"
         >
           <div className={styles.tooltipTitle}>{bars[hover].label}</div>
